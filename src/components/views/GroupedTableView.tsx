@@ -21,19 +21,22 @@ export function GroupedTableView({
   onDeleteTask,
   onDeleteGroup,
   onAddTaskToGroup,
+  /** Na pagina do cliente o nome dele ja esta no cabecalho: so a O.S basta. */
+  mostrarCliente = true,
 }: {
   groups: ClientGroup[];
   onOpenTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onDeleteGroup: (client: Client, osNumber: number | null, tasks: TaskWithAssignee[]) => void;
   onAddTaskToGroup: (client: Client, osNumber: number | null) => void;
+  mostrarCliente?: boolean;
 }) {
   return (
     <div className="overflow-x-auto px-6 py-4">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 text-left text-xs font-medium uppercase tracking-wide text-neutral-500">
-            <th className="py-2 pr-4">Cliente / Etapa</th>
+            <th className="py-2 pr-4">{mostrarCliente ? "Cliente / Etapa" : "O.S / Etapa"}</th>
             <th className="py-2 pr-4">Serviço</th>
             <th className="py-2 pr-4">O.S</th>
             <th className="py-2 pr-4">Status</th>
@@ -51,6 +54,7 @@ export function GroupedTableView({
               onDeleteTask={onDeleteTask}
               onDeleteGroup={onDeleteGroup}
               onAddTaskToGroup={onAddTaskToGroup}
+              mostrarCliente={mostrarCliente}
             />
           ))}
           {groups.length === 0 && (
@@ -72,15 +76,19 @@ function ClientGroupRow({
   onDeleteTask,
   onDeleteGroup,
   onAddTaskToGroup,
+  mostrarCliente = true,
 }: {
   group: ClientGroup;
   onOpenTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onDeleteGroup: (client: Client, osNumber: number | null, tasks: TaskWithAssignee[]) => void;
   onAddTaskToGroup: (client: Client, osNumber: number | null) => void;
+  mostrarCliente?: boolean;
 }) {
   const { client, osNumber, tasks } = group;
-  const [expanded, setExpanded] = useState(false);
+  const concluido = tasks.length > 0 && tasks.every((t) => t.status === "done");
+  // O.S encerrada comeca fechada; a que ainda tem etapa pendente abre sozinha.
+  const [expanded, setExpanded] = useState(!mostrarCliente && !concluido);
   const tree = buildTaskTree(tasks);
 
   const total = tasks.length;
@@ -95,11 +103,24 @@ function ClientGroupRow({
             <button onClick={() => setExpanded((v) => !v)} className="text-neutral-500">
               <ChevronRight size={15} className={clsx("transition", expanded && "rotate-90")} />
             </button>
-            <span className="font-semibold text-neutral-900">{client.name}</span>
-            {osNumber != null && (
-              <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-600">
+            {mostrarCliente && <span className="font-semibold text-neutral-900">{client.name}</span>}
+            {osNumber != null ? (
+              <span
+                className={clsx(
+                  "rounded-full px-2 py-0.5 text-xs font-medium",
+                  mostrarCliente
+                    ? "bg-neutral-200 text-neutral-600"
+                    : "bg-neutral-900 text-white"
+                )}
+              >
                 O.S {osNumber}
               </span>
+            ) : (
+              !mostrarCliente && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                  sem O.S
+                </span>
+              )
             )}
             <span className="text-xs text-neutral-400">({tasks.length})</span>
             {total > 0 && (
@@ -113,6 +134,12 @@ function ClientGroupRow({
                 {pct}%
               </span>
             )}
+            {concluido && (
+              <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
+                encerrada
+              </span>
+            )}
+            {mostrarCliente && (
             <Link
               href={`/clients/${client.id}`}
               className="ml-1 text-neutral-400 hover:text-neutral-700"
@@ -120,6 +147,7 @@ function ClientGroupRow({
             >
               <ArrowUpRight size={14} />
             </Link>
+            )}
           </div>
         </td>
         <td className="py-2 pr-2 text-right">

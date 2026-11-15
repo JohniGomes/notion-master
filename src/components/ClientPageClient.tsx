@@ -12,7 +12,7 @@ import type { TaskWithAssignee } from "@/lib/data/tasks";
 import type { Client, Profile, ServiceTemplate, Task, TaskStatus } from "@/lib/supabase/types";
 import { CoverUploader } from "@/components/CoverUploader";
 import { Toolbar, type ViewMode, type SortKey } from "@/components/Toolbar";
-import { TableView } from "@/components/views/TableView";
+import { GroupedTableView, type ClientGroup } from "@/components/views/GroupedTableView";
 import { BoardView } from "@/components/views/BoardView";
 import { CalendarView } from "@/components/views/CalendarView";
 import { ChartView } from "@/components/views/ChartView";
@@ -44,6 +44,8 @@ export function ClientPageClient({
   const [sortKey, setSortKey] = useState<SortKey>("title");
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  // O.S pre-preenchida ao lancar um servico a partir de um grupo existente
+  const [modalOsNumber, setModalOsNumber] = useState<number | null>(null);
 
   const filtered = useMemo(() => {
     let list = tasks;
@@ -96,6 +98,31 @@ export function ClientPageClient({
     await updateTask(supabase, taskId, { status });
     notifyStatusChange(taskId);
   }
+
+  /**
+   * Cada O.S e uma demanda independente do mesmo cliente. Sem separar, a O.S
+   * encerrada aparece misturada com a nova e confunde quem abre a pagina.
+   * Mais recente primeiro; etapa sem O.S fica por ultimo.
+   */
+  const gruposPorOs = useMemo<ClientGroup[]>(() => {
+    const porOs = new Map<string, TaskWithAssignee[]>();
+    for (const t of filtered) {
+      const chave = t.os_number == null ? "sem-os" : String(t.os_number);
+      porOs.set(chave, [...(porOs.get(chave) ?? []), t]);
+    }
+    return [...porOs.entries()]
+      .map(([chave, lista]) => ({
+        key: `${client.id}__${chave}`,
+        client,
+        osNumber: chave === "sem-os" ? null : Number(chave),
+        tasks: lista,
+      }))
+      .sort((a, b) => {
+        if (a.osNumber == null) return 1;
+        if (b.osNumber == null) return -1;
+        return b.osNumber - a.osNumber;
+      });
+  }, [filtered, client]);
 
   async function handleDeleteTask(taskId: string) {
     const removed = tasks.find((t) => t.id === taskId);
@@ -169,7 +196,19 @@ export function ClientPageClient({
       </div>
 
       {view === "table" && (
-        <TableView tasks={tree} onOpenTask={setOpenTaskId} onDeleteTask={handleDeleteTask} />
+        <GroupedTableView
+          groups={gruposPorOs}
+          mostrarCliente={false}
+          onOpenTask={setOpenTaskId}
+          onDeleteTask={handleDeleteTask}
+          onDeleteGroup={(_cliente, _os, lista) => {
+            for (const t of lista) handleDeleteTask(t.id);
+          }}
+          onAddTaskToGroup={(_cliente, os) => {
+            setModalOsNumber(os);
+            setModalOpen(true);
+          }}
+        />
       )}
       {view === "board" && (
         <BoardView
@@ -201,7 +240,11 @@ export function ClientPageClient({
           serviceCatalog={serviceCatalog}
           currentUserId={currentUserId}
           fixedClient={client}
-          onClose={() => setModalOpen(false)}
+          fixedOsNumber={modalOsNumber}
+          onClose={() => {
+            setModalOpen(false);
+            setModalOsNumber(null);
+          }}
           onCreated={handleTaskCreated}
         />
       )}
