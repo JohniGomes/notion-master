@@ -127,3 +127,21 @@ export interface Attachment {
 // Minimal Supabase Database type (hand-written, not generated) so
 // createBrowserClient/createServerClient are used untyped (no generated
 // Database type) — these interfaces annotate our own data helpers instead.
+
+export type InstagramConta = "regularizacao" | "financiamentos";
+
+export interface InstagramMetric {
+  id: string;
+  conta: InstagramConta;
+  data_referencia: string;
+  seguidores_total: number | null;
+  seguidores_ganhos: number | null;
+  alcance: number | null;
+  interacoes: number | null;
+  posts_publicados: number | null;
+  observacao: string | null;
+  origem: "manual" | "api";
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}

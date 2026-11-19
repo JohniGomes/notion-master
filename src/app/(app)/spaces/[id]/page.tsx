@@ -5,6 +5,7 @@ import { listClients } from "@/lib/data/clients";
 import { listTasksBySpace } from "@/lib/data/tasks";
 import { listServiceCatalog } from "@/lib/data/serviceCatalog";
 import { loadCommercialData, loadFinanceData, loadLastSync, loadPeopleData } from "@/lib/data/shop9";
+import { listInstagramMetrics } from "@/lib/data/instagram";
 import { SpacePageClient } from "@/components/SpacePageClient";
 import { DashboardTabs } from "@/components/dashboards/DashboardTabs";
 import { UltimaAtualizacao } from "@/components/dashboards/UltimaAtualizacao";
@@ -17,12 +18,17 @@ export default async function SpacePage({ params }: { params: Promise<{ id: stri
   if (!space) notFound();
 
   if (space.kind === "dashboards") {
-    const [commercial, contas, tasks, ultimaSync] = await Promise.all([
+    const [commercial, contas, tasks, ultimaSync, instagramMetrics, {
+      data: { user },
+    }] = await Promise.all([
       loadCommercialData(supabase),
       // Tolerante: ate a migration 09 ser aplicada, o financeiro aparece vazio.
       loadFinanceData(supabase).catch(() => []),
       loadPeopleData(supabase),
       loadLastSync(supabase).catch(() => null),
+      // Tolerante: ate a migration 14 ser aplicada, a aba Instagram aparece vazia.
+      listInstagramMetrics(supabase).catch(() => []),
+      supabase.auth.getUser(),
     ]);
     return (
       <div>
@@ -30,7 +36,13 @@ export default async function SpacePage({ params }: { params: Promise<{ id: stri
           <h1 className="text-2xl font-semibold text-neutral-900">{space.name}</h1>
           <UltimaAtualizacao em={ultimaSync} />
         </div>
-        <DashboardTabs contas={contas} commercial={commercial} tasks={tasks} />
+        <DashboardTabs
+          contas={contas}
+          commercial={commercial}
+          tasks={tasks}
+          instagramMetrics={instagramMetrics}
+          currentUserId={user!.id}
+        />
       </div>
     );
   }
