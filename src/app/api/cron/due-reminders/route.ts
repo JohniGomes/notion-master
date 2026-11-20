@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
     .from("tasks")
     .select("id, title, service, os_number, client:clients(name, space_id)")
     .eq("due_date", dueDate)
+    .neq("status", "done")
     .is("deleted_at", null);
 
   if (error) {
