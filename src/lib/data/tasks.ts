@@ -6,27 +6,49 @@ type SB = SupabaseClient;
 export type TaskWithAssignee = Task & { assignee: Profile | null };
 export type TaskNode = TaskWithAssignee & { children: TaskNode[] };
 
+// A API REST do Supabase devolve no máximo 1000 linhas por chamada. Sem
+// paginar, um espaço com mais de 1000 tarefas ativas perde o restante em
+// silêncio — foi o que sumiu com 8 das 9 etapas da O.S 441 (1074 tarefas
+// ativas no espaço, corte mudo na linha 1000). O desempate por "id" depois
+// de "position" é necessário: com muitas tarefas de clientes diferentes
+// compartilhando o mesmo "position" (índice do irmão dentro do pai), uma
+// ordenação não-única faz o Postgres não garantir que cada página retome
+// exatamente de onde a anterior parou — pode pular ou repetir linha.
+const PAGE_SIZE = 1000;
+
 export async function listTasksByClient(supabase: SB, clientId: string): Promise<TaskWithAssignee[]> {
-  const { data, error } = await supabase
-    .from("tasks")
-    .select("*, assignee:profiles!tasks_assignee_id_fkey(*)")
-    .eq("client_id", clientId)
-    .is("deleted_at", null)
-    .order("position", { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as unknown as TaskWithAssignee[];
+  const linhas: TaskWithAssignee[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("*, assignee:profiles!tasks_assignee_id_fkey(*)")
+      .eq("client_id", clientId)
+      .is("deleted_at", null)
+      .order("position", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    linhas.push(...((data ?? []) as unknown as TaskWithAssignee[]));
+    if (!data || data.length < PAGE_SIZE) return linhas;
+  }
 }
 
 // Todas as tarefas de todos os clientes de um espaço (usado na tabela unificada do espaço).
 export async function listTasksBySpace(supabase: SB, spaceId: string): Promise<TaskWithAssignee[]> {
-  const { data, error } = await supabase
-    .from("tasks")
-    .select("*, assignee:profiles!tasks_assignee_id_fkey(*), clients!inner(space_id)")
-    .eq("clients.space_id", spaceId)
-    .is("deleted_at", null)
-    .order("position", { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as unknown as TaskWithAssignee[];
+  const linhas: TaskWithAssignee[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("*, assignee:profiles!tasks_assignee_id_fkey(*), clients!inner(space_id)")
+      .eq("clients.space_id", spaceId)
+      .is("deleted_at", null)
+      .order("position", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    linhas.push(...((data ?? []) as unknown as TaskWithAssignee[]));
+    if (!data || data.length < PAGE_SIZE) return linhas;
+  }
 }
 
 export function assigneeDisplay(task: TaskWithAssignee): string {
