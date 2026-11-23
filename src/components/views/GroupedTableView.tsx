@@ -23,6 +23,13 @@ export function GroupedTableView({
   onAddTaskToGroup,
   /** Na pagina do cliente o nome dele ja esta no cabecalho: so a O.S basta. */
   mostrarCliente = true,
+  /**
+   * Com busca/filtro ativo, a pessoa quer ver na hora o que encontrou, não
+   * um cabeçalho pra clicar — abre todo grupo que sobrou do filtro. Sem
+   * isso, uma busca por "441" que acha 1 grupo mostra só a linha de
+   * cabeçalho (9 etapas escondidas) e parece que os dados sumiram.
+   */
+  forcarExpandido = false,
 }: {
   groups: ClientGroup[];
   onOpenTask: (taskId: string) => void;
@@ -30,6 +37,7 @@ export function GroupedTableView({
   onDeleteGroup: (client: Client, osNumber: number | null, tasks: TaskWithAssignee[]) => void;
   onAddTaskToGroup: (client: Client, osNumber: number | null) => void;
   mostrarCliente?: boolean;
+  forcarExpandido?: boolean;
 }) {
   return (
     <div className="overflow-x-auto px-6 py-4">
@@ -55,6 +63,7 @@ export function GroupedTableView({
               onDeleteGroup={onDeleteGroup}
               onAddTaskToGroup={onAddTaskToGroup}
               mostrarCliente={mostrarCliente}
+              forcarExpandido={forcarExpandido}
             />
           ))}
           {groups.length === 0 && (
@@ -77,6 +86,7 @@ function ClientGroupRow({
   onDeleteGroup,
   onAddTaskToGroup,
   mostrarCliente = true,
+  forcarExpandido = false,
 }: {
   group: ClientGroup;
   onOpenTask: (taskId: string) => void;
@@ -84,11 +94,13 @@ function ClientGroupRow({
   onDeleteGroup: (client: Client, osNumber: number | null, tasks: TaskWithAssignee[]) => void;
   onAddTaskToGroup: (client: Client, osNumber: number | null) => void;
   mostrarCliente?: boolean;
+  forcarExpandido?: boolean;
 }) {
   const { client, osNumber, tasks } = group;
   const concluido = tasks.length > 0 && tasks.every((t) => t.status === "done");
-  // O.S encerrada comeca fechada; a que ainda tem etapa pendente abre sozinha.
-  const [expanded, setExpanded] = useState(!mostrarCliente && !concluido);
+  // O.S encerrada comeca fechada; a que ainda tem etapa pendente abre sozinha;
+  // com busca/filtro ativo (forcarExpandido), todo grupo que sobrou abre.
+  const [expanded, setExpanded] = useState(forcarExpandido || (!mostrarCliente && !concluido));
   const tree = buildTaskTree(tasks);
 
   const total = tasks.length;

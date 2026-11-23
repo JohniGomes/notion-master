@@ -199,6 +199,7 @@ export function ClientPageClient({
         <GroupedTableView
           groups={gruposPorOs}
           mostrarCliente={false}
+          forcarExpandido={search.trim() !== "" || statusFilter !== "all" || assigneeFilter !== "all"}
           onOpenTask={setOpenTaskId}
           onDeleteTask={handleDeleteTask}
           onDeleteGroup={(_cliente, _os, lista) => {

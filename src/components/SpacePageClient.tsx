@@ -247,6 +247,7 @@ export function SpacePageClient({
       {view === "table" && (
         <GroupedTableView
           groups={clientGroups}
+          forcarExpandido={isFiltering}
           onOpenTask={setOpenTaskId}
           onDeleteTask={handleDeleteTask}
           onDeleteGroup={handleDeleteClientGroup}
