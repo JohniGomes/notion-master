@@ -17,7 +17,7 @@ export interface Space {
   updated_at: string;
   deleted_at: string | null;
   is_default: boolean;
-  kind: "tasks" | "dashboards";
+  kind: "tasks" | "dashboards" | "planejamento";
   restricted_to_email: string | null;
 }
 
@@ -141,6 +141,19 @@ export interface InstagramMetric {
   posts_publicados: number | null;
   observacao: string | null;
   origem: "manual" | "api";
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BudgetEntry {
+  id: string;
+  ano: number;
+  plano_codigo: number | null;
+  plano_nome: string;
+  sub_item: string | null;
+  mes: number;
+  valor: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;

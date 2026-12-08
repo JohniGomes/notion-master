@@ -6,8 +6,10 @@ import { listTasksBySpace } from "@/lib/data/tasks";
 import { listServiceCatalog } from "@/lib/data/serviceCatalog";
 import { loadCommercialData, loadFinanceData, loadLastSync, loadPeopleData } from "@/lib/data/shop9";
 import { listInstagramMetrics } from "@/lib/data/instagram";
+import { listBudgetEntries } from "@/lib/data/budget";
 import { SpacePageClient } from "@/components/SpacePageClient";
 import { DashboardTabs } from "@/components/dashboards/DashboardTabs";
+import { PlanejamentoDashboard } from "@/components/dashboards/PlanejamentoDashboard";
 import { UltimaAtualizacao } from "@/components/dashboards/UltimaAtualizacao";
 
 export default async function SpacePage({ params }: { params: Promise<{ id: string }> }) {
@@ -43,6 +45,24 @@ export default async function SpacePage({ params }: { params: Promise<{ id: stri
           instagramMetrics={instagramMetrics}
           currentUserId={user!.id}
         />
+      </div>
+    );
+  }
+
+  if (space.kind === "planejamento") {
+    // So precisa dos lancamentos de orcamento e das contas do Shop9 (pra calcular o executado).
+    const [budgetEntries, contas, {
+      data: { user },
+    }] = await Promise.all([
+      // Tolerante: ate a migration 15/15b ser aplicada, a aba aparece vazia.
+      listBudgetEntries(supabase).catch(() => []),
+      loadFinanceData(supabase).catch(() => []),
+      supabase.auth.getUser(),
+    ]);
+    return (
+      <div className="px-6 pb-10 pt-6">
+        <h1 className="mb-4 text-2xl font-semibold text-neutral-900">{space.name}</h1>
+        <PlanejamentoDashboard entries={budgetEntries} contas={contas} currentUserId={user!.id} />
       </div>
     );
   }
