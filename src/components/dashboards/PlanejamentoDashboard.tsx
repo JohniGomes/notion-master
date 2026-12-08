@@ -4,7 +4,13 @@ import { useMemo, useState } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
-import { copyBudgetYear, deleteBudgetAccount, deleteBudgetYear, upsertBudgetEntry } from "@/lib/data/budget";
+import {
+  copyBudgetYear,
+  deleteBudgetAccount,
+  deleteBudgetAccountAll,
+  deleteBudgetYear,
+  upsertBudgetEntry,
+} from "@/lib/data/budget";
 import type { BudgetEntry, Shop9Conta } from "@/lib/supabase/types";
 import { brl2, C, DashHeader, MONTHS, Panel } from "@/components/dashboards/theme";
 
@@ -141,9 +147,33 @@ export function PlanejamentoDashboard({
     }
   }
 
-  // Novo ano sempre começa zerado — copiar o ano anterior é uma ação à parte,
-  // disparada só se a pessoa escolher isso explicitamente (botão no estado
-  // vazio da tabela), nunca por um prompt automático.
+  // Exclui a conta inteira (linha principal + todas as subdivisões) do ano atual.
+  async function excluirContaInteira(conta: Conta) {
+    if (!confirm(`Excluir a conta "${conta.planoNome}" inteira (com todas as subdivisões) de ${ano}?`)) return;
+    try {
+      await deleteBudgetAccountAll(supabase, ano, conta.planoNome);
+      setEntries((prev) => prev.filter((e) => !(e.ano === ano && e.plano_nome === conta.planoNome)));
+    } catch {
+      setErro(`Não foi possível excluir a conta "${conta.planoNome}".`);
+    }
+  }
+
+  async function copiarPara(anoOrigem: number, anoDestino: number, comValores: boolean) {
+    setErro("");
+    try {
+      await copyBudgetYear(supabase, anoOrigem, anoDestino, currentUserId, comValores);
+      const copiadas = entries
+        .filter((e) => e.ano === anoOrigem)
+        .map((e) => ({ ...e, id: `${e.id}-${anoDestino}`, ano: anoDestino, valor: comValores ? e.valor : 0 }));
+      setAnoCriado((prev) => (prev.includes(anoDestino) ? prev : [...prev, anoDestino]));
+      setEntries((prev) => [...prev, ...copiadas]);
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : `Não foi possível copiar ${anoOrigem}.`);
+    }
+  }
+
+  // Novo ano: pergunta se deve trazer as mesmas contas do ano mais recente e,
+  // se sim, se deve trazer também os valores ou só a estrutura (zerada).
   function novoAno() {
     const anoStr = prompt("Novo ano de planejamento (ex.: 2027):");
     if (!anoStr?.trim()) return;
@@ -151,20 +181,14 @@ export function PlanejamentoDashboard({
     if (!Number.isInteger(novo)) return;
     setAnoCriado((prev) => (prev.includes(novo) ? prev : [...prev, novo]));
     setAno(novo);
-  }
 
-  async function copiarDeAnoAnterior(anoAnterior: number) {
-    if (!confirm(`Copiar todos os valores planejados de ${anoAnterior} para ${ano}? Depois dá pra editar célula a célula.`)) return;
-    setErro("");
-    try {
-      await copyBudgetYear(supabase, anoAnterior, ano, currentUserId);
-      const copiadas = entries
-        .filter((e) => e.ano === anoAnterior)
-        .map((e) => ({ ...e, id: `${e.id}-${ano}`, ano }));
-      setEntries((prev) => [...prev, ...copiadas]);
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : `Não foi possível copiar ${anoAnterior}.`);
-    }
+    const anoReferencia = anos.filter((a) => a !== novo).sort((a, b) => b - a)[0];
+    if (anoReferencia == null) return;
+    if (!confirm(`Trazer as mesmas contas de ${anoReferencia} para ${novo}?`)) return;
+    const comValores = confirm(
+      `Trazer também os valores de ${anoReferencia}? OK = com valores. Cancelar = só as contas, zeradas.`
+    );
+    copiarPara(anoReferencia, novo, comValores);
   }
 
   async function excluirAno(a: number) {
@@ -265,6 +289,7 @@ export function PlanejamentoDashboard({
                     onSalvarCelula={salvarCelula}
                     onNovaLinha={() => novaLinha(conta)}
                     onExcluir={excluirConta}
+                    onExcluirConta={() => excluirContaInteira(conta)}
                   />
                 );
               })}
@@ -273,13 +298,22 @@ export function PlanejamentoDashboard({
                   <td colSpan={5} className="py-10 text-center text-neutral-400">
                     <p>Nenhuma conta planejada em {ano} ainda.</p>
                     {anoAnteriorDisponivel != null && (
-                      <button
-                        onClick={() => copiarDeAnoAnterior(anoAnteriorDisponivel)}
-                        className="mt-2 text-xs font-medium underline"
-                        style={{ color: C.brown }}
-                      >
-                        Copiar os valores de {anoAnteriorDisponivel} como ponto de partida
-                      </button>
+                      <div className="mt-2 flex flex-col items-center gap-1 text-xs font-medium">
+                        <button
+                          onClick={() => copiarPara(anoAnteriorDisponivel, ano, true)}
+                          className="underline"
+                          style={{ color: C.brown }}
+                        >
+                          Trazer as contas e os valores de {anoAnteriorDisponivel}
+                        </button>
+                        <button
+                          onClick={() => copiarPara(anoAnteriorDisponivel, ano, false)}
+                          className="underline"
+                          style={{ color: C.brown }}
+                        >
+                          Trazer só as contas de {anoAnteriorDisponivel} (zeradas)
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -320,6 +354,7 @@ function ContaRow({
   onSalvarCelula,
   onNovaLinha,
   onExcluir,
+  onExcluirConta,
 }: {
   conta: Conta;
   aberto: boolean;
@@ -332,6 +367,7 @@ function ContaRow({
   onSalvarCelula: (conta: Conta, subItem: string | null, mes: number, valor: number) => Promise<void>;
   onNovaLinha: () => void;
   onExcluir: (conta: Conta, subItem: string | null) => void;
+  onExcluirConta: () => void;
 }) {
   return (
     <>
@@ -355,7 +391,18 @@ function ContaRow({
         >
           {conta.planoCodigo == null ? "—" : brl2.format(diff)}
         </td>
-        <td />
+        <td className="py-2 text-right">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onExcluirConta();
+            }}
+            className="text-neutral-300 opacity-0 hover:text-red-500 group-hover:opacity-100"
+            title="Excluir conta inteira"
+          >
+            <Trash2 size={13} />
+          </button>
+        </td>
       </tr>
       {aberto && (
         <tr>

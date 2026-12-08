@@ -50,15 +50,28 @@ export async function deleteBudgetAccount(supabase: SB, ano: number, planoNome: 
   if (error) throw error;
 }
 
+// Exclui a conta inteira (linha principal + todas as subdivisoes) de um ano.
+export async function deleteBudgetAccountAll(supabase: SB, ano: number, planoNome: string) {
+  const { error } = await supabase.from("budget_entries").delete().eq("ano", ano).eq("plano_nome", planoNome);
+  if (error) throw error;
+}
+
 export async function deleteBudgetYear(supabase: SB, ano: number) {
   const { error } = await supabase.from("budget_entries").delete().eq("ano", ano);
   if (error) throw error;
 }
 
-// Copia todos os lancamentos de um ano para outro (ponto de partida para o
-// planejamento do ano seguinte, no mesmo formato). Nao sobrescreve o ano de
-// destino se ele ja tiver lancamentos.
-export async function copyBudgetYear(supabase: SB, anoOrigem: number, anoDestino: number, userId: string) {
+// Copia as contas de um ano para outro (ponto de partida para o planejamento
+// do ano seguinte, no mesmo formato). comValores=false traz so a estrutura
+// das contas/subdivisoes, zerada. Nao sobrescreve o ano de destino se ele ja
+// tiver lancamentos.
+export async function copyBudgetYear(
+  supabase: SB,
+  anoOrigem: number,
+  anoDestino: number,
+  userId: string,
+  comValores: boolean
+) {
   const { data: existentes, error: errExist } = await supabase
     .from("budget_entries")
     .select("id")
@@ -79,7 +92,7 @@ export async function copyBudgetYear(supabase: SB, anoOrigem: number, anoDestino
     plano_nome: l.plano_nome,
     sub_item: l.sub_item,
     mes: l.mes,
-    valor: l.valor,
+    valor: comValores ? l.valor : 0,
     created_by: userId,
   }));
   const { error } = await supabase.from("budget_entries").insert(novas);
