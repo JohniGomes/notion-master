@@ -64,16 +64,21 @@ export function PlanejamentoDashboard({
   const [expandido, setExpandido] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState("");
 
+  const [anoCriado, setAnoCriado] = useState<number[]>([]); // anos em branco criados nesta sessão (sem lançamento ainda)
   const anos = useMemo(() => {
-    const anosUnicos = Array.from(new Set(entries.map((e) => e.ano))).sort((a, b) => a - b);
+    const anosUnicos = Array.from(new Set([...entries.map((e) => e.ano), ...anoCriado]));
     const atual = new Date().getFullYear();
-    if (anosUnicos.length === 0) return [atual];
+    if (anosUnicos.length === 0) anosUnicos.push(atual);
     if (!anosUnicos.includes(atual)) anosUnicos.push(atual);
     return anosUnicos.sort((a, b) => a - b);
-  }, [entries]);
+  }, [entries, anoCriado]);
 
   const [ano, setAno] = useState(() => anos[anos.length - 1]);
   const contasAno = useMemo(() => agruparPorConta(entries, ano), [entries, ano]);
+  const anoAnteriorDisponivel = useMemo(() => {
+    const anteriores = anos.filter((a) => a !== ano && a < ano);
+    return anteriores.length > 0 ? Math.max(...anteriores) : null;
+  }, [anos, ano]);
 
   function chaveConta(c: { planoCodigo: number | null; planoNome: string }) {
     return `${c.planoCodigo ?? "—"}|${c.planoNome}`;
@@ -136,29 +141,29 @@ export function PlanejamentoDashboard({
     }
   }
 
-  async function novoAno() {
+  // Novo ano sempre começa zerado — copiar o ano anterior é uma ação à parte,
+  // disparada só se a pessoa escolher isso explicitamente (botão no estado
+  // vazio da tabela), nunca por um prompt automático.
+  function novoAno() {
     const anoStr = prompt("Novo ano de planejamento (ex.: 2027):");
     if (!anoStr?.trim()) return;
     const novo = Number(anoStr.trim());
     if (!Number.isInteger(novo)) return;
-    if (anos.includes(novo)) {
-      setAno(novo);
-      return;
-    }
-    const copiarDe = anos[anos.length - 1];
-    const copiar = confirm(`Começar ${novo} copiando os valores planejados de ${copiarDe} (depois dá pra editar célula a célula)?`);
+    setAnoCriado((prev) => (prev.includes(novo) ? prev : [...prev, novo]));
+    setAno(novo);
+  }
+
+  async function copiarDeAnoAnterior(anoAnterior: number) {
+    if (!confirm(`Copiar todos os valores planejados de ${anoAnterior} para ${ano}? Depois dá pra editar célula a célula.`)) return;
+    setErro("");
     try {
-      if (copiar) {
-        await copyBudgetYear(supabase, copiarDe, novo, currentUserId);
-        // Releitura simples: assume que o copyBudgetYear teve sucesso e espelha os valores de copiarDe.
-        const copiadas = entries.filter((e) => e.ano === copiarDe).map((e) => ({ ...e, id: `${e.id}-${novo}`, ano: novo }));
-        setEntries((prev) => [...prev, ...copiadas]);
-      } else {
-        setAno(novo);
-      }
+      await copyBudgetYear(supabase, anoAnterior, ano, currentUserId);
+      const copiadas = entries
+        .filter((e) => e.ano === anoAnterior)
+        .map((e) => ({ ...e, id: `${e.id}-${ano}`, ano }));
+      setEntries((prev) => [...prev, ...copiadas]);
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Não foi possível criar o novo ano.");
-      setAno(novo);
+      setErro(err instanceof Error ? err.message : `Não foi possível copiar ${anoAnterior}.`);
     }
   }
 
@@ -168,6 +173,7 @@ export function PlanejamentoDashboard({
     try {
       await deleteBudgetYear(supabase, a);
       setEntries((prev) => prev.filter((e) => e.ano !== a));
+      setAnoCriado((prev) => prev.filter((x) => x !== a));
       if (ano === a) {
         const restantes = anos.filter((x) => x !== a);
         setAno(restantes[restantes.length - 1] ?? new Date().getFullYear());
@@ -264,8 +270,17 @@ export function PlanejamentoDashboard({
               })}
               {contasAno.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-neutral-400">
-                    Nenhuma conta planejada em {ano} ainda.
+                  <td colSpan={5} className="py-10 text-center text-neutral-400">
+                    <p>Nenhuma conta planejada em {ano} ainda.</p>
+                    {anoAnteriorDisponivel != null && (
+                      <button
+                        onClick={() => copiarDeAnoAnterior(anoAnteriorDisponivel)}
+                        className="mt-2 text-xs font-medium underline"
+                        style={{ color: C.brown }}
+                      >
+                        Copiar os valores de {anoAnteriorDisponivel} como ponto de partida
+                      </button>
+                    )}
                   </td>
                 </tr>
               )}
