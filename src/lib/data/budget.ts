@@ -50,6 +50,11 @@ export async function deleteBudgetAccount(supabase: SB, ano: number, planoNome: 
   if (error) throw error;
 }
 
+export async function deleteBudgetYear(supabase: SB, ano: number) {
+  const { error } = await supabase.from("budget_entries").delete().eq("ano", ano);
+  if (error) throw error;
+}
+
 // Copia todos os lancamentos de um ano para outro (ponto de partida para o
 // planejamento do ano seguinte, no mesmo formato). Nao sobrescreve o ano de
 // destino se ele ja tiver lancamentos.

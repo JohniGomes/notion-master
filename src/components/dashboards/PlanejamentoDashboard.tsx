@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
-import { copyBudgetYear, deleteBudgetAccount, upsertBudgetEntry } from "@/lib/data/budget";
+import { copyBudgetYear, deleteBudgetAccount, deleteBudgetYear, upsertBudgetEntry } from "@/lib/data/budget";
 import type { BudgetEntry, Shop9Conta } from "@/lib/supabase/types";
 import { brl2, C, DashHeader, MONTHS, Panel } from "@/components/dashboards/theme";
 
@@ -162,6 +162,21 @@ export function PlanejamentoDashboard({
     }
   }
 
+  async function excluirAno(a: number) {
+    if (!confirm(`Excluir todo o planejamento de ${a}? Essa ação não pode ser desfeita.`)) return;
+    setErro("");
+    try {
+      await deleteBudgetYear(supabase, a);
+      setEntries((prev) => prev.filter((e) => e.ano !== a));
+      if (ano === a) {
+        const restantes = anos.filter((x) => x !== a);
+        setAno(restantes[restantes.length - 1] ?? new Date().getFullYear());
+      }
+    } catch {
+      setErro(`Não foi possível excluir o ano ${a}.`);
+    }
+  }
+
   const totalPlanejadoAno = contasAno.reduce((s, c) => s + c.linhas.reduce((s2, l) => s2 + soma(l.valores), 0), 0);
   const totalExecutadoAno = contasAno.reduce((s, c) => s + soma(execPorMes(contas, c.planoCodigo, ano)), 0);
 
@@ -169,14 +184,25 @@ export function PlanejamentoDashboard({
     <div className="space-y-4">
       <DashHeader name="Planejamento">
         {anos.map((a) => (
-          <button
-            key={a}
-            onClick={() => setAno(a)}
-            className="rounded-full px-4 py-1 text-sm font-medium transition"
-            style={{ background: ano === a ? C.brown : C.tan, color: ano === a ? "#fff" : C.ink }}
-          >
-            {a}
-          </button>
+          <span key={a} className="group relative inline-flex items-center">
+            <button
+              onClick={() => setAno(a)}
+              className="rounded-full px-4 py-1 text-sm font-medium transition"
+              style={{ background: ano === a ? C.brown : C.tan, color: ano === a ? "#fff" : C.ink }}
+            >
+              {a}
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                excluirAno(a);
+              }}
+              className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-red-500 text-white group-hover:flex"
+              title={`Excluir planejamento de ${a}`}
+            >
+              <Trash2 size={9} />
+            </button>
+          </span>
         ))}
         <button
           onClick={novoAno}
