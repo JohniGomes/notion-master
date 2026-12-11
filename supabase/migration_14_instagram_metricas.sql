@@ -1,4 +1,4 @@
--- Migracao 14: metricas do Instagram (Master Regularizacao + Master Financiamentos)
+-- Migracao 14: metricas do Instagram (Master Regularizacao + Master Assessoria Imobiliaria)
 -- Rode no SQL Editor do Supabase, depois de migration_13_catalogo_novo.sql.
 --
 -- Lancamento manual por enquanto: a automacao via Instagram Graph API exige

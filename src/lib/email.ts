@@ -1,4 +1,4 @@
-const FROM = "Gestão de Tarefas da Master <tarefas@masterfinanciamentos.com>";
+const FROM = "Gestão de Tarefas da Master <tarefas@masterassessoriaimobiliaria.com>";
 
 export async function sendEmail({
   to,

@@ -9,7 +9,7 @@ import { C, DashHeader, Delta, MiniStats, Panel, StatCard } from "@/components/d
 
 const CONTAS: { id: InstagramConta; nome: string; cor: string }[] = [
   { id: "regularizacao", nome: "Master Regularização", cor: C.brown },
-  { id: "financiamentos", nome: "Master Financiamentos", cor: C.gold },
+  { id: "financiamentos", nome: "Master Assessoria Imobiliária", cor: C.gold },
 ];
 
 const num = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("pt-BR"));
